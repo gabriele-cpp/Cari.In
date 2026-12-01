@@ -1,5 +1,6 @@
 node_modules/
 .venv-reader/
+models/
 __pycache__/
 *.py[cod]
 .next/
