@@ -1,0 +1,92 @@
+/* =========================================================
+ * tokens.css
+ * Design token Cari.in (lihat DESIGN.md). Ubah di sini untuk mengganti tema.
+ * Satu aksen (indigo), latar putih, garis abu tipis, bayangan sangat tipis.
+ * ========================================================= */
+:root {
+  /* ---------- Aksen utama (indigo) ---------- */
+  --color-primary: #4F46E5;
+  --color-primary-700: #4338CA;   /* hover */
+  --color-primary-900: #312E81;   /* teks di atas latar indigo muda */
+  --color-primary-300: #A5B4FC;
+  --color-primary-100: #E0E7FF;
+  --color-primary-50: #EEF2FF;    /* "Primary Light" di DESIGN.md */
+
+  /* ---------- Aksen QA (oranye tua) — hanya untuk jawaban ulasan ---------- */
+  --color-tertiary: #A44100;
+  --color-tertiary-700: #7E3000;
+  --color-tertiary-100: #FFDBCC;
+  --color-tertiary-50: #FFF1EA;
+
+  /* ---------- Teks & garis ---------- */
+  --color-text: #111827;
+  --color-text-secondary: #6B7280;
+  --color-border: #E5E7EB;
+  --color-border-strong: #D1D5DB;
+  --color-muted: #9CA3AF;
+  --color-track: #F1F2F4;
+
+  /* ---------- Latar ---------- */
+  --color-bg: #FAFAFB;
+  --color-surface: #FFFFFF;
+  --color-surface-alt: #F6F7F9;   /* baris zebra, placeholder gambar */
+  --color-inverted: #111827;
+  --color-white: #FFFFFF;
+
+  /* ---------- Status skor relevansi ---------- */
+  --color-success: #10B981;       /* ≥ 0.80 */
+  --color-warning: #F59E0B;       /* 0.50–0.79 */
+  /* < 0.50 memakai --color-muted */
+
+  --color-danger: #BA1A1A;
+  --color-danger-50: #FFEDEA;
+
+  /* ---------- Tipografi ---------- */
+  --font-headline: var(--font-playfair), 'Playfair Display', Georgia, serif;
+  --font-body: var(--font-manrope), 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --text-xs: 0.75rem;     /* 12 — eyebrow */
+  --text-meta: 0.8125rem; /* 13 — meta, skor */
+  --text-sm: 0.875rem;    /* 14 — tombol, nav */
+  --text-body: 0.9375rem; /* 15 */
+  --text-base: 1rem;      /* 16 */
+  --text-lg: 1.125rem;
+  --text-h3: 1.5rem;      /* 24 */
+  --text-h2: clamp(1.875rem, 3.4vw, 2.5rem);  /* 40 */
+  --text-hero: clamp(2.5rem, 6vw, 4.25rem);   /* 64–68 */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---------- Bentuk ---------- */
+  --radius-card: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  /* ---------- Bayangan (hanya dua, keduanya tipis) ---------- */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-hover: 0 8px 24px rgba(17, 24, 39, 0.08);
+
+  /* ---------- Spacing ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ---------- Lain-lain ---------- */
+  --container: 1200px;
+  --gutter: 32px;
+  --sidebar: 260px;
+  --focus-ring: 0 0 0 3px rgba(79, 70, 229, 0.35);
+  --transition: 150ms ease;
+}
+
+@media (max-width: 767px) {
+  :root { --gutter: 16px; }
+}
