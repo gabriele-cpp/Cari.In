@@ -46,8 +46,8 @@ project-web/
 │   ├── types.ts               # tipe data API (Product, SearchResult, AskResponse, …)
 │   └── engine.ts              # logika pencarian & QA dummy (server-only)
 └── data/
-    ├── products.json          # KOSONG — isi dengan dataset produk kamu
-    └── reviews.json           # KOSONG — isi dengan dataset ulasan kamu
+    ├── products.json          # Katalog skincare (50 produk)
+    └── reviews.json           # 849 ulasan pelanggan
 ```
 
 Desain tidak diubah: CSS lama dipakai apa adanya, dan struktur HTML/kelas CSS di komponen React
@@ -55,8 +55,11 @@ sama dengan versi HTML sebelumnya.
 
 ## Format data
 
-Kedua file di `data/` sengaja dikosongkan. Isi dengan dataset sendiri mengikuti format berikut,
-lalu restart server (`npm run dev` / `npm run build && npm start`), karena data dibaca sekali saat server mulai.
+Data saat ini dikurasi dari metadata dan ulasan Amazon Reviews 2023 All Beauty. Katalog berisi
+50 produk skincare dan 849 ulasan berbahasa Inggris yang teks HTML-nya telah dibersihkan serta
+duplikatnya dihapus. Setiap produk memiliki maksimal 40 ulasan agar pencarian tetap ringan untuk
+API yang berjalan di CPU. File sumber mentah tidak perlu dimasukkan ke repository; cukup gunakan
+`products.json` dan `reviews.json` untuk membangun web.
 
 ### `data/products.json` — array produk
 
