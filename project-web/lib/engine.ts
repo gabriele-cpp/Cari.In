@@ -409,6 +409,13 @@ export function getProduct(id: unknown): ProductBody {
   return { product: toPublicProduct(p) };
 }
 
+/** Reviews for a product, used by the remote hybrid retrieval API. */
+export function getProductReviews(id: unknown): Review[] {
+  const p = products.find((x) => x.id === id);
+  if (!p) throw new HttpError(404, 'Produk tidak ditemukan.');
+  return reviews[p.id] || [];
+}
+
 /** POST /api/search  { query, mode, topK, category } */
 export function search(body: Record<string, unknown> = {}): SearchBody {
   const { query = '', mode = 'semantic', topK = 10, category = '' } = body;
