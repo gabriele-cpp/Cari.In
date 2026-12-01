@@ -25,14 +25,14 @@ const playfair = Playfair_Display({
 
 export const metadata: Metadata = {
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: 'Cari produk skincare dengan bahasa sehari-hari menggunakan pencarian semantik.',
+  description: 'Discover skincare products using everyday language and customer reviews.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="id" className={`${manrope.variable} ${playfair.variable}`}>
+    <html lang="en" className={`${manrope.variable} ${playfair.variable}`}>
       <body>
-        <a className="skip-link" href="#main">Lewati ke konten utama</a>
+        <a className="skip-link" href="#main">Skip to main content</a>
         <SiteHeader />
         {children}
         <SiteFooter />

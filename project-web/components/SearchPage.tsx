@@ -17,13 +17,13 @@ import StateBlock, { type StateAction } from './StateBlock';
 import { SkeletonCards } from './Skeleton';
 
 const EXAMPLE_QUERIES = [
-  'sabun cuci muka untuk kulit berminyak',
-  'sunscreen yang tidak lengket',
-  'serum untuk bekas jerawat',
-  'pelembap ringan untuk cuaca panas',
+  'a gentle cleanser for oily skin',
+  'a sunscreen that does not feel sticky',
+  'a serum for acne marks',
+  'a lightweight moisturizer for warm weather',
 ];
 
-const MODE_LABEL: Record<SearchMode, string> = { semantic: 'Semantik', bm25: 'Kata kunci (BM25)' };
+const MODE_LABEL: Record<SearchMode, string> = { semantic: 'Meaning-based', bm25: 'Keyword' };
 type Sort = 'relevance' | 'price-asc' | 'price-desc';
 const SORTS: Sort[] = ['relevance', 'price-asc', 'price-desc'];
 
@@ -56,7 +56,7 @@ const DEFAULTS: SearchState = {
   query: '',
   mode: 'semantic',
   topK: 10,
-  category: 'Semua',
+  category: 'All',
   compare: false,
   minScore: 0,
   sort: 'relevance',
@@ -67,14 +67,12 @@ function stateFromParams(p: InitialParams = {}): SearchState {
   const get = (k: string): string | undefined => (Array.isArray(p[k]) ? p[k][0] : p[k]);
   const s = { ...DEFAULTS };
   s.query = String(get('q') || '').trim();
-  if (get('mode') === 'bm25') s.mode = 'bm25';
+  // Keep consumer searches on the default product search.
   const k = Number(get('k'));
   if ([5, 10, 20].includes(k)) s.topK = k;
   const cat = get('cat');
   if (cat && CATEGORIES.includes(cat)) s.category = cat;
-  s.compare = get('compare') === '1';
-  const min = Number(get('min'));
-  if (min > 0 && min <= 1) s.minScore = min;
+  s.compare = false;
   const sort = get('sort');
   if (sort && (SORTS as string[]).includes(sort)) s.sort = sort as Sort;
   return s;
@@ -85,7 +83,7 @@ function syncUrl(s: SearchState) {
   if (s.query) p.set('q', s.query);
   if (s.mode !== 'semantic') p.set('mode', s.mode);
   if (s.topK !== 10) p.set('k', String(s.topK));
-  if (s.category !== 'Semua') p.set('cat', s.category);
+  if (s.category !== 'All') p.set('cat', s.category);
   if (s.compare) p.set('compare', '1');
   if (s.minScore > 0) p.set('min', s.minScore.toFixed(2));
   if (s.sort !== 'relevance') p.set('sort', s.sort);
@@ -107,8 +105,6 @@ function applyView(results: SearchResult[], s: SearchState) {
   return sortItems(shown, s.sort);
 }
 
-const Sep = () => <span className="sep" aria-hidden="true">·</span>;
-const Seconds = ({ ms }: { ms?: number | null }) => (ms == null ? null : <><Sep /><span>{(ms / 1000).toFixed(3)} detik</span></>);
 
 export default function SearchPage({ initialParams }: { initialParams: InitialParams }) {
   const [s, setS] = useState(() => stateFromParams(initialParams));
@@ -148,7 +144,7 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
   /* ---------- Pencarian ---------- */
   const run = useCallback(async (next: SearchState) => {
     const seq = ++seqRef.current;
-    const category = next.category === 'Semua' ? '' : next.category;
+    const category = next.category === 'All' ? '' : next.category;
 
     // Kueri kosong -> state kosong + katalog sebagai inspirasi
     if (!next.query) {
@@ -182,7 +178,7 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
       }
     } catch (err) {
       if (seq !== seqRef.current) return;
-      setView({ kind: 'error', message: err instanceof Error && err.message ? err.message : 'Terjadi kesalahan yang tidak diketahui.' });
+      setView({ kind: 'error', message: 'Please try again in a moment.' });
     }
   }, []);
 
@@ -275,15 +271,15 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
   };
 
   const resetFilters = () => {
-    const categoryChanged = sRef.current.category !== 'Semua';
-    const next = commit({ category: 'Semua', minScore: 0, sort: 'relevance' });
+    const categoryChanged = sRef.current.category !== 'All';
+    const next = commit({ category: 'All', minScore: 0, sort: 'relevance' });
     if (categoryChanged) run(next);
   };
 
   // Tombol aksi di dalam state block (coba lagi, hapus filter, dll.)
   const onAction = (action: string) => {
     if (action === 'retry') searchNow();
-    if (action === 'reset-category') setCategory('Semua');
+    if (action === 'reset-category') setCategory('All');
     if (action === 'reset-min') commit({ minScore: 0 });
     if (action === 'use-semantic') searchNow({ mode: 'semantic' });
     if (action.startsWith('example:')) fillAndSearch(EXAMPLE_QUERIES[Number(action.split(':')[1])]);
@@ -291,37 +287,34 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
 
   const countFor = (category: string) => {
     if (!categoryCounts) return '';
-    return category === 'Semua' ? categoryCounts.total : (categoryCounts.byCategory[category] || 0);
+    return category === 'All' ? categoryCounts.total : (categoryCounts.byCategory[category] || 0);
   };
 
-  const filtersAreDefault = s.category === 'Semua' && s.minScore === 0 && s.sort === 'relevance';
+  const filtersAreDefault = s.category === 'All' && s.minScore === 0 && s.sort === 'relevance';
 
   /* ---------- Render hasil ---------- */
   const belowMinState = (compact = false) => (
     <StateBlock
       illustration="empty"
       compact={compact}
-      title="Semua hasil di bawah skor minimum"
-      text={`Tidak ada produk dengan skor relevansi ${s.minScore.toFixed(2)} ke atas.`}
-      actions={[{ label: 'Kembalikan skor minimum ke 0', action: 'reset-min', variant: 'secondary' }]}
+      title="No products match these filters"
+      text="Try clearing your filters to see more products."
+      actions={[{ label: 'Clear minimum score', action: 'reset-min', variant: 'secondary' }]}
       onAction={onAction}
     />
   );
 
-  const hiddenNote = (total: number, shown: number) => {
-    const hidden = total - shown;
-    return hidden > 0 ? <><Sep /><span>{hidden} disembunyikan (skor &lt; {s.minScore.toFixed(2)})</span></> : null;
-  };
+  const hiddenNote = (_total: number, _shown: number) => null;
 
   let info: ReactNode = null;
   let body: ReactNode = null;
 
   if (view.kind === 'catalog') {
-    const label = s.category === 'Semua' ? 'Semua produk' : s.category;
+    const label = s.category === 'All' ? 'All products' : s.category;
     info = (
       <span>
-        Belum ada kueri. Menampilkan katalog: <strong>{label}</strong>
-        {!view.loading && !view.error ? ` (${view.total} produk)` : ''}
+        Browse products: <strong>{label}</strong>
+        {!view.loading && !view.error ? ` (${view.total} products)` : ''}
       </span>
     );
     if (view.loading) {
@@ -331,8 +324,8 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
         <StateBlock
           illustration="error"
           tone="danger"
-          title="Katalog belum bisa dimuat"
-          text="Pastikan server sudah berjalan, lalu coba lagi."
+          title="Product catalog unavailable"
+          text="Please try again in a moment."
         />
       );
     } else {
@@ -344,13 +337,13 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
       ) : (
         <StateBlock
           illustration="empty"
-          title="Katalog masih kosong"
-          text="Isi file data/products.json dengan dataset kamu, lalu muat ulang halaman ini."
+          title="No products available"
+          text="Please check back later."
         />
       );
     }
   } else if (view.kind === 'loading') {
-    info = <span>Memahami pencarianmu…</span>;
+    info = <span>Finding products…</span>;
     body = view.compare ? (
       <div className="compare-grid">
         {(['semantic', 'bm25'] as const).map((mode) => (
@@ -367,17 +360,16 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
     const { query, data, mode } = view;
     const all = data.results || [];
     if (!all.length) {
-      info = <><span><strong>0 hasil</strong> untuk <strong>“{query}”</strong></span><Seconds ms={data.latency_ms} /></>;
+      info = <><span><strong>No results</strong> for <strong>“{query}”</strong></span></>;
       const actions: StateAction[] = [];
-      if (view.category !== 'Semua') actions.push({ label: 'Hapus filter kategori', action: 'reset-category', variant: 'secondary' });
-      if (mode === 'bm25') actions.push({ label: 'Coba pencarian semantik', action: 'use-semantic', variant: 'primary' });
+      if (view.category !== 'All') actions.push({ label: 'Clear category filter', action: 'reset-category', variant: 'secondary' });
       body = (
         <StateBlock
           illustration="empty"
-          title="Belum ada produk yang cocok"
+          title="No matching products found"
           text={mode === 'bm25'
-            ? 'Pencarian kata kunci hanya menemukan produk yang memuat kata yang sama persis. Coba pencarian semantik atau pakai kata lain.'
-            : 'Coba gunakan kata lain atau kurangi filter. Atau mulai dari salah satu contoh ini:'}
+            ? 'No products matched those exact words. Try a different search.'
+            : 'Try different words, or start with one of these examples:'}
           actions={actions.length
             ? actions
             : EXAMPLE_QUERIES.slice(0, 3).map((q, i) => ({ label: q, action: `example:${i}`, variant: 'chip' }))}
@@ -388,8 +380,7 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
       const shown = applyView(all, s);
       info = (
         <>
-          <span>Menampilkan <strong>{shown.length} hasil</strong> untuk <strong>“{query}”</strong></span>
-          <Seconds ms={data.latency_ms} />
+          <span>Showing <strong>{shown.length} results</strong> for <strong>“{query}”</strong></span>
           {hiddenNote(all.length, shown.length)}
         </>
       );
@@ -400,13 +391,11 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
       ) : belowMinState();
     }
   } else if (view.kind === 'compare') {
-    // Mode bandingkan: dua kolom Semantik vs Kata kunci
+    // Internal comparison mode, retained for existing shared URLs.
     const { query, semantic, bm25 } = view;
     info = (
       <>
-        <span>Membandingkan dua metode untuk <strong>“{query}”</strong></span>
-        <Sep /><span>Semantik {(semantic.latency_ms / 1000).toFixed(3)} dtk</span>
-        <Sep /><span>Kata kunci {(bm25.latency_ms / 1000).toFixed(3)} dtk</span>
+        <span>Products matching <strong>“{query}”</strong></span>
       </>
     );
     const column = (mode: SearchMode, data: SearchResponse) => {
@@ -417,8 +406,8 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
         colBody = (
           <StateBlock
             compact
-            title="Tidak ada hasil"
-            text={mode === 'bm25' ? 'Tidak ada produk yang memuat kata kueri secara persis.' : 'Tidak ada produk yang cukup mirip secara makna.'}
+            title="No results"
+            text="Try a different search."
           />
         );
       } else if (!shown.length) {
@@ -431,10 +420,10 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
         );
       }
       return (
-        <section className="compare-col" aria-label={`Hasil ${MODE_LABEL[mode]}`} key={mode}>
+        <section className="compare-col" aria-label={`${MODE_LABEL[mode]} results`} key={mode}>
           <div className="compare-col__head">
             <h3 className="compare-col__title">{MODE_LABEL[mode]}</h3>
-            <span className="meta-chip">{shown.length} hasil</span>
+            <span className="meta-chip">{shown.length} results</span>
           </div>
           {colBody}
         </section>
@@ -446,9 +435,9 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
       <StateBlock
         illustration="error"
         tone="danger"
-        title="Pencarian gagal dimuat"
+        title="Search could not be loaded"
         text={view.message}
-        actions={[{ label: 'Coba lagi', action: 'retry', variant: 'primary' }]}
+        actions={[{ label: 'Try again', action: 'retry', variant: 'primary' }]}
         onAction={onAction}
       />
     );
@@ -459,15 +448,15 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
       {/* ===== Hero + Search ===== */}
       <section className="hero" aria-labelledby="hero-title">
         <div className="container hero-inner">
-          <p className="eyebrow">Pencarian semantik</p>
-          <h1 className="hero-title" id="hero-title">Temukan skincare dengan <em>bahasa kamu sendiri.</em></h1>
+          <p className="eyebrow">Skincare discovery</p>
+          <h1 className="hero-title" id="hero-title">Find skincare in <em>your own words.</em></h1>
           <p className="hero-subtitle">
-            Tulis kebutuhan kulitmu seperti sedang cerita ke teman. Sistem mencari produk yang maksudnya paling dekat, bukan yang kebetulan memuat kata yang sama.
+            Describe what your skin needs. We’ll help you find products that fit.
           </p>
 
           <form className="search-form" role="search" autoComplete="off" onSubmit={onSubmit}>
             <div className="search-field" id="cari">
-              <label htmlFor="search-input" className="visually-hidden">Kueri pencarian produk</label>
+              <label htmlFor="search-input" className="visually-hidden">Search skincare products</label>
               <Icon name="search" size={20} className="search-field__icon" />
               <input
                 ref={inputEl}
@@ -476,7 +465,7 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
                 type="search"
                 name="q"
                 maxLength={300}
-                placeholder="Contoh: pelembap ringan untuk kulit berminyak"
+                placeholder="e.g. a lightweight moisturizer for oily skin"
                 aria-describedby="search-help"
                 value={input}
                 onChange={onInput}
@@ -487,15 +476,15 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
                   }
                 }}
               />
-              <button type="button" className="search-clear" aria-label="Hapus kueri" hidden={!input} onClick={clearQuery}>
+              <button type="button" className="search-clear" aria-label="Clear search" hidden={!input} onClick={clearQuery}>
                 <Icon name="x" size={18} />
               </button>
-              <button type="submit" className="btn btn--primary search-submit">Cari</button>
+              <button type="submit" className="btn btn--primary search-submit">Search</button>
             </div>
           </form>
-          <p id="search-help" className="visually-hidden">Tekan Enter untuk mencari. Hasil juga diperbarui otomatis saat kamu berhenti mengetik.</p>
+          <p id="search-help" className="visually-hidden">Press Enter to search. Results also update as you type.</p>
 
-          <div className="example-row" aria-label="Contoh kueri">
+          <div className="example-row" aria-label="Search examples">
             {EXAMPLE_QUERIES.map((q) => (
               <button type="button" className="chip chip--example" key={q} onClick={() => fillAndSearch(q)}>{q}</button>
             ))}
@@ -506,32 +495,18 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
       {/* ===== Filter + Hasil ===== */}
       <section className="results-section" aria-labelledby="results-heading">
         <div className="container search-layout">
-          <aside className={`filters${filtersOpen ? ' is-open' : ''}`} id="filters" aria-label="Filter pencarian">
+          <aside className={`filters${filtersOpen ? ' is-open' : ''}`} id="filters" aria-label="Product filters">
             <div className="filters__head">
-              <h2 className="filters__title">Filter</h2>
-              <button type="button" className="icon-btn filters__close" aria-label="Tutup filter" ref={filtersCloseBtn} onClick={() => closeFilters()}>
+              <h2 className="filters__title">Filters</h2>
+              <button type="button" className="icon-btn filters__close" aria-label="Close filters" ref={filtersCloseBtn} onClick={() => closeFilters()}>
                 <Icon name="x" size={18} />
               </button>
             </div>
 
             <div className="filter-group">
-              <span className="field-label" id="mode-label">Metode</span>
-              <fieldset className="segmented" aria-labelledby="mode-label" disabled={s.compare}>
-                <input type="radio" name="mode" id="mode-semantic" value="semantic" checked={s.mode === 'semantic'} onChange={() => rerunIfQuery({ mode: 'semantic' })} />
-                <label htmlFor="mode-semantic">Semantik</label>
-                <input type="radio" name="mode" id="mode-bm25" value="bm25" checked={s.mode === 'bm25'} onChange={() => rerunIfQuery({ mode: 'bm25' })} />
-                <label htmlFor="mode-bm25">Kata kunci</label>
-              </fieldset>
-              <label className="check">
-                <input type="checkbox" checked={s.compare} onChange={(e) => rerunIfQuery({ compare: e.target.checked })} />
-                <span>Bandingkan keduanya</span>
-              </label>
-            </div>
-
-            <div className="filter-group">
-              <span className="field-label" id="category-label">Kategori</span>
+              <span className="field-label" id="category-label">Category</span>
               <div className="cat-list" role="group" aria-labelledby="category-label">
-                {['Semua', ...CATEGORIES].map((c) => (
+                {['All', ...CATEGORIES].map((c) => (
                   <button type="button" className="cat-option" key={c} aria-pressed={c === s.category} onClick={() => setCategory(c)}>
                     <span>{c}</span><span className="cat-option__count">{countFor(c)}</span>
                   </button>
@@ -540,39 +515,20 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
             </div>
 
             <div className="filter-group">
-              <div className="filter-group__row">
-                <label className="field-label" htmlFor="min-score">Skor relevansi minimum</label>
-                <output className="range-value" htmlFor="min-score">{s.minScore.toFixed(2)}</output>
-              </div>
-              {/* Skor minimum & urutan: cukup render ulang data terakhir (tanpa request baru) */}
-              <input
-                type="range"
-                className="range"
-                id="min-score"
-                min="0"
-                max="1"
-                step="0.05"
-                value={s.minScore}
-                onChange={(e) => commit({ minScore: Number(e.target.value) })}
-              />
-              <div className="range-scale" aria-hidden="true"><span>0.0</span><span>1.0</span></div>
-            </div>
-
-            <div className="filter-group">
-              <label className="field-label" htmlFor="topk-select">Jumlah hasil</label>
+              <label className="field-label" htmlFor="topk-select">Number of results</label>
               <select id="topk-select" className="select select--block" value={String(s.topK)} onChange={(e) => rerunIfQuery({ topK: Number(e.target.value) })}>
-                <option value="5">5 teratas</option>
-                <option value="10">10 teratas</option>
-                <option value="20">20 teratas</option>
+                <option value="5">Top 5</option>
+                <option value="10">Top 10</option>
+                <option value="20">Top 20</option>
               </select>
             </div>
 
-            <button type="button" className="link-btn" disabled={filtersAreDefault} onClick={resetFilters}>Reset filter</button>
+            <button type="button" className="link-btn" disabled={filtersAreDefault} onClick={resetFilters}>Reset filters</button>
           </aside>
           <div className="filters-backdrop" hidden={!filtersOpen} onClick={() => closeFilters()} />
 
           <div className="results-main">
-            <h2 id="results-heading" className="visually-hidden">Hasil pencarian</h2>
+            <h2 id="results-heading" className="visually-hidden">Search results</h2>
             <div className="results-head">
               <button
                 type="button"
@@ -582,15 +538,15 @@ export default function SearchPage({ initialParams }: { initialParams: InitialPa
                 ref={filtersOpenBtn}
                 onClick={openFilters}
               >
-                <Icon name="sliders" size={16} /><span>Filter</span>
+                <Icon name="sliders" size={16} /><span>Filters</span>
               </button>
               <div className="results-info" aria-live="polite">{info}</div>
               <div className="sort">
-                <label htmlFor="sort-select" className="visually-hidden">Urutkan hasil</label>
+                <label htmlFor="sort-select" className="visually-hidden">Sort results</label>
                 <select id="sort-select" className="select" value={s.sort} onChange={(e) => commit({ sort: e.target.value as Sort })}>
-                  <option value="relevance">Paling relevan</option>
-                  <option value="price-asc">Harga terendah</option>
-                  <option value="price-desc">Harga tertinggi</option>
+                  <option value="relevance">Most relevant</option>
+                  <option value="price-asc">Price: low to high</option>
+                  <option value="price-desc">Price: high to low</option>
                 </select>
               </div>
             </div>

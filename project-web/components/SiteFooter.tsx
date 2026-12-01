@@ -5,8 +5,8 @@ export default function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="container footer-inner">
-        <p>© {year} {APP_NAME} · Proyek Kecerdasan Komputasional &amp; NLP, Universitas Pelita Harapan</p>
-        <p>Prototipe — data masih dummy</p>
+        <p>© {year} {APP_NAME} · Skincare discovery, powered by customer reviews</p>
+        <p>Product information is provided for discovery purposes only.</p>
       </div>
     </footer>
   );

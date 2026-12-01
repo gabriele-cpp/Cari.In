@@ -1,4 +1,7 @@
 node_modules/
+.venv-reader/
+__pycache__/
+*.py[cod]
 .next/
 out/
 build/

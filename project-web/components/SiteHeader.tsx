@@ -7,9 +7,9 @@ import { APP_NAME } from '@/lib/config';
 
 /* `keys`: kunci halaman yang membuat item ini aktif */
 const NAV_ITEMS: { keys: NavKey[]; href: string; label: string }[] = [
-  { keys: ['home', 'search'], href: '/', label: 'Beranda' },
-  { keys: ['how'], href: '/about#cara-kerja', label: 'Cara Kerja' },
-  { keys: ['user'], href: '/about', label: 'Tentang' },
+  { keys: ['home', 'search'], href: '/', label: 'Home' },
+  { keys: ['how'], href: '/about#how-it-works', label: 'How It Works' },
+  { keys: ['user'], href: '/about', label: 'About' },
 ];
 
 /* Wordmark: "Cari" + ".in" berwarna aksen. Tanpa ikon sparkle. */
@@ -21,7 +21,7 @@ function Wordmark() {
 type NavKey = 'home' | 'search' | 'how' | 'user';
 
 function activeKey(pathname: string, hash: string): NavKey {
-  if (pathname.startsWith('/about')) return hash === '#cara-kerja' ? 'how' : 'user';
+  if (pathname.startsWith('/about')) return hash === '#how-it-works' ? 'how' : 'user';
   if (pathname.startsWith('/product')) return 'search';
   return hash === '#cari' ? 'search' : 'home';
 }

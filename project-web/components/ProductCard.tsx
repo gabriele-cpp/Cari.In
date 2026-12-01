@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import Icon from './Icon';
 import Highlight from './Highlight';
-import ScoreBar from './ScoreBar';
 import ProductThumb, { CategoryTag } from './ProductThumb';
 import { formatRupiah, highlightSegments } from '@/lib/format';
 import type { Product, SearchMode, SearchResult } from '@/lib/types';
@@ -46,15 +45,14 @@ export default function ProductCard({ item, mode = 'semantic', rank = null, comp
         <p className="product-card__price">{formatRupiah(item.price)}</p>
         {result && result.matched_chunk ? (
           <p className="product-card__match">
-            <span className="product-card__match-label">Cocok dengan:</span>{' '}
+            <span className="product-card__match-label">Matches:</span>{' '}
             <Highlight segments={highlightSegments(result.matched_chunk, terms)} />
           </p>
         ) : description ? (
           <p className="product-card__desc">{description}</p>
         ) : null}
-        {result && <ScoreBar score={result.score} variant={variant} label="Relevansi" />}
         <Link className="product-card__ask" href={href}>
-          Tanya soal produk ini <Icon name="arrowRight" size={15} />
+          Ask about this product <Icon name="arrowRight" size={15} />
         </Link>
       </div>
     </article>
