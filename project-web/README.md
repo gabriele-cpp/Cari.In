@@ -1,12 +1,17 @@
-# Cari.in — Prototipe UI Semantic Search & QA Skincare
+# Cari.in — Semantic Search & QA Skincare
 
-Prototipe front-end untuk proyek kelompok dua mata kuliah:
+Aplikasi web untuk proyek kelompok:
 
 1. **Kecerdasan Komputasional**: _Semantic Search_ katalog skincare (dibandingkan dengan baseline BM25).
 2. **NLP**: _Question Answering_ produk berbasis ulasan konsumen (bahasa Inggris).
 
-> ⚠️ Semua data dan skor masih **dummy**. Belum ada model, embedding, atau Python.
-> Skor dibuat dari kecocokan kata sederhana + sedikit acak, hanya agar UI terlihat realistis.
+Web dijalankan di Netlify. PostgreSQL dan FastAPI (retriever + reader NLP) berjalan di VM yang sama.
+Next.js mengambil katalog dan ulasan dari endpoint FastAPI yang dilindungi API key, lalu meneruskan
+pertanyaan ke endpoint reader. PostgreSQL hanya menerima koneksi lokal dari VM; port 5432 tidak
+dibuka ke internet dan kredensial database tidak disimpan di Netlify.
+
+File JSON di `data/` dipakai sebagai sumber impor awal ke PostgreSQL. Saat development, jika URL API
+VM belum diatur, web memakai file JSON lokal sebagai fallback.
 
 ## Cara menjalankan
 
@@ -44,10 +49,14 @@ project-web/
 │   ├── config.ts              # APP_NAME, CATEGORIES, RETRIEVER_LABELS
 │   ├── format.ts              # format Rupiah, skor, highlight
 │   ├── types.ts               # tipe data API (Product, SearchResult, AskResponse, …)
-│   └── engine.ts              # logika pencarian & QA dummy (server-only)
+│   └── engine.ts              # pencarian katalog (server-only)
 └── data/
     ├── products.json          # Katalog skincare (50 produk)
     └── reviews.json           # 849 ulasan pelanggan
+database/
+├── 001_init.sql               # skema PostgreSQL + sedikit contoh data
+└── ERD.md                     # ERD skema database
+reader_service/import_json_to_postgres.py # mengimpor data JSON ke PostgreSQL di VM
 ```
 
 Desain tidak diubah: CSS lama dipakai apa adanya, dan struktur HTML/kelas CSS di komponen React
@@ -55,11 +64,9 @@ sama dengan versi HTML sebelumnya.
 
 ## Format data
 
-Data saat ini dikurasi dari metadata dan ulasan Amazon Reviews 2023 All Beauty. Katalog berisi
+Data yang dipakai dikurasi dari metadata dan ulasan Amazon Reviews 2023 All Beauty. Katalog berisi
 50 produk skincare dan 849 ulasan berbahasa Inggris yang teks HTML-nya telah dibersihkan serta
-duplikatnya dihapus. Setiap produk memiliki maksimal 40 ulasan agar pencarian tetap ringan untuk
-API yang berjalan di CPU. File sumber mentah tidak perlu dimasukkan ke repository; cukup gunakan
-`products.json` dan `reviews.json` untuk membangun web.
+duplikatnya dihapus. File JSON di bawah menjadi sumber impor awal ke PostgreSQL.
 
 ### `data/products.json` — array produk
 
@@ -122,9 +129,9 @@ export const APP_NAME = 'Cari.in';
 
 Header, `<title>`, footer, dan halaman Tentang otomatis ikut berubah.
 
-## API dummy
+## API aplikasi
 
-Setiap respons punya delay acak 150–400 ms dan menyertakan `latency_ms`.
+Setiap respons menyertakan `latency_ms`.
 
 | Method | Endpoint | Body / Query | Respons |
 |---|---|---|---|
@@ -136,16 +143,94 @@ Setiap respons punya delay acak 150–400 ms dan menyertakan `latency_ms`.
 Catatan:
 - `matched_terms` (tambahan) dipakai UI untuk highlight kata yang cocok di `matched_chunk`.
 - Untuk BM25, `score` adalah skor yang dinormalisasi ke 0–1 untuk tampilan; skor mentah ada di `raw_score`.
-- `/api/ask` mengembalikan `answerable: false` bila kata kunci pertanyaan tidak ditemukan di ulasan produk tersebut.
+- `/api/ask` mengambil ulasan produk dari PostgreSQL, lalu mengirimkannya ke reader FastAPI di VM.
 - Kueri `__error__` sengaja memicu error 500 untuk menguji state error di UI.
 
-## Menghubungkan ke backend model asli
+## PostgreSQL di VM dan impor data
 
-Semua request lewat `lib/api.ts`. Saat backend Python (FastAPI/Flask) siap:
+Database berada di VM yang juga menjalankan API. Pastikan repo dan file `data/products.json` serta
+`data/reviews.json` tersedia di VM. Jangan membuka port PostgreSQL `5432` pada UFW atau firewall
+provider. PostgreSQL cukup listen pada `127.0.0.1`; Netlify berkomunikasi dengan VM melalui HTTPS
+dan API key.
 
-1. Buat file `.env.local` berisi `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000`, lalu restart `npm run dev`.
-2. Pastikan backend mengikuti bentuk request/response pada tabel di atas.
-3. Aktifkan CORS di backend jika berjalan di port berbeda.
+### 1. Instal PostgreSQL dan siapkan schema di VM
+
+Jalankan dari SSH VM Ubuntu:
+
+```bash
+apt update
+apt install -y postgresql
+systemctl enable --now postgresql
+sudo -u postgres psql
+```
+
+Di prompt `psql`, buat database dan role API (read-only) serta role import, lalu atur password
+masing-masing secara interaktif:
+
+```sql
+CREATE DATABASE cariin;
+CREATE ROLE cari_app LOGIN;
+\password cari_app
+CREATE ROLE cari_import LOGIN;
+\password cari_import
+\q
+```
+
+Pastikan `listen_addresses = '127.0.0.1'` pada konfigurasi PostgreSQL (biasanya
+`/etc/postgresql/<versi>/main/postgresql.conf`), lalu reload PostgreSQL. Jalankan migration dan impor
+sebagai akun `postgres` lokal:
+
+```bash
+cd /root/Cari.In/project-web
+sudo -u postgres psql -d cariin -v ON_ERROR_STOP=1 < database/001_init.sql
+sudo -u postgres psql -d cariin -c 'GRANT CONNECT ON DATABASE cariin TO cari_app, cari_import; GRANT USAGE ON SCHEMA public TO cari_app, cari_import; GRANT SELECT ON ALL TABLES IN SCHEMA public TO cari_app; GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO cari_import; GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO cari_import; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO cari_app;'
+```
+
+The importer inserts or updates products, skin-type labels, tags, and reviews from both JSON files.
+Use `cari_import` only for the import; the API uses the read-only `cari_app` role. Set the import
+connection string with a password generated by `openssl rand -hex 32` (hex characters are URL-safe),
+then run:
+
+```bash
+read -rsp 'Import DB password: ' DB_PASSWORD; echo
+export IMPORT_DATABASE_URL="postgresql://cari_import:${DB_PASSWORD}@127.0.0.1:5432/cariin"
+.venv/bin/python reader_service/import_json_to_postgres.py
+unset IMPORT_DATABASE_URL DB_PASSWORD
+```
+
+### 2. Simpan konfigurasi rahasia pada VM
+
+Create `/etc/cari-reader.env` with permissions `600`, owned by `root`. It is loaded by the
+`cari-reader` systemd service. Set `DATABASE_URL` to a local connection string for `cari_app`, and
+set `VM_API_KEY` to a long random secret generated by `openssl rand -hex 32`. Do not paste either
+value into chat or commit the file.
+Add this line to `/etc/systemd/system/cari-reader.service` under `[Service]`:
+
+```ini
+EnvironmentFile=/etc/cari-reader.env
+```
+
+Install Python dependencies, reload systemd, and restart the API:
+
+```bash
+cd /root/Cari.In/project-web
+.venv/bin/pip install -r reader_service/requirements.txt
+systemctl daemon-reload
+systemctl restart cari-reader
+systemctl status cari-reader --no-pager
+```
+
+### 3. Hubungkan Netlify
+
+In Netlify Site configuration → Environment variables, set:
+
+- `CATALOG_API_URL` = public HTTPS base URL of the VM API (no `/answer` suffix).
+- `READER_API_URL` = same URL plus `/answer`.
+- `VM_API_KEY` = same secret as on the VM.
+
+Lalu deploy ulang Netlify. Untuk development lokal, simpan tiga nilai yang sama di `.env.local`.
+Jangan tambahkan `DATABASE_URL` ke Netlify: browser dan deployment Next.js tidak tersambung langsung
+ke PostgreSQL.
 
 UI tidak perlu diubah.
 

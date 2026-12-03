@@ -17,17 +17,31 @@ From the `project-web` directory, install the Python packages once:
 py -m pip install -r reader_service/requirements.txt
 ```
 
-Start the reader service in one terminal:
+On the VM, the systemd service runs the API on `127.0.0.1:8001`; Caddy
+publishes it over HTTPS. PostgreSQL also runs on this VM and listens only on
+`127.0.0.1:5432`.
+
+Start the reader service locally for development:
 
 ```powershell
 py -m uvicorn reader_service.main:app --host 127.0.0.1 --port 8001
 ```
 
-Start the Next.js app in another terminal with `npm run dev`. Its `/api/ask`
-route forwards all reviews for the selected product. The retriever ranks them
-and passes the top five to the reader. Both models use CPU when CUDA is
-unavailable. The first startup can take several minutes while the reader is
-downloaded and both models load.
+The Next.js app calls the protected VM catalog endpoints for products and
+reviews. Its `/api/ask` route forwards the selected product's reviews to the
+reader. The retriever ranks them and passes the top five to the reader. Both
+models use CPU when CUDA is unavailable. The first startup can take several
+minutes while the reader is downloaded and both models load.
 
-For a remotely hosted reader, set `READER_API_URL` to the service's `/answer`
-endpoint before starting or deploying Next.js.
+Configure these variables in the VM-only `/etc/cari-reader.env` file:
+
+- `DATABASE_URL`: connection string for the local PostgreSQL database.
+- `VM_API_KEY`: long random shared key required by catalog and `/answer` routes.
+
+Set `CATALOG_API_URL` (base HTTPS URL), `READER_API_URL` (the `/answer` URL),
+and the same `VM_API_KEY` in Netlify. Never expose `DATABASE_URL` to Netlify or
+open port 5432 in the VM firewall. The web server communicates with PostgreSQL
+only through the authenticated FastAPI service.
+
+To create the database and import the curated JSON data, follow the VM setup
+instructions in the root `README.md`.

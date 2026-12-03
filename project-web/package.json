@@ -1,7 +1,7 @@
 {
   "name": "skincare-semantic-search-qa",
   "version": "0.2.0",
-  "description": "Prototipe UI Semantic Search & Question Answering produk skincare (Next.js, data dummy).",
+  "description": "Cari.in skincare product search and review question answering app.",
   "private": true,
   "scripts": {
     "dev": "next dev",
