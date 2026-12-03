@@ -150,10 +150,15 @@ def health():
 
 @app.get("/catalog/products", dependencies=[Depends(require_vm_api_key)])
 def catalog_products(category: str | None = Query(default=None, max_length=40)):
-    sql = CATALOG_PRODUCTS_SQL + " WHERE (%s IS NULL OR lower(p.category) = lower(%s)) ORDER BY p.name"
+    sql = CATALOG_PRODUCTS_SQL
+    params: tuple[str, ...] = ()
+    if category:
+        sql += " WHERE lower(p.category) = lower(%s)"
+        params = (category,)
+    sql += " ORDER BY p.name"
     try:
         with open_database() as connection:
-            rows = connection.execute(sql, (category, category)).fetchall()
+            rows = connection.execute(sql, params).fetchall()
     except psycopg.Error as exc:
         raise HTTPException(status_code=503, detail="Could not query the product database.") from exc
     return {"total": len(rows), "products": rows}
